@@ -54,7 +54,7 @@ Usage: assemble-profile.sh --variant audit|release --out DIR
                            (--kernel-repo DIR | --allow-no-kernel)
 
 Merge archiso/ (base profile + installer), payload/ (installed system config),
-the optional kernel repository, and (for the audit variant only) audit/overlay
+the optional kernel repository, and (for the audit variant only) audit/stage.sh
 into a single profile directory ready for mkarchiso.
 
 Environment:
@@ -189,8 +189,8 @@ main() {
   ln -sf ../ipls-install.service "${airoot}/etc/systemd/system/multi-user.target.wants/ipls-install.service"
 
   if [[ "${VARIANT}" == audit ]]; then
-    [[ -d "${REPO_ROOT}/audit/overlay" ]] || die "${E_REPO}" "audit/overlay missing"
-    cp -a -- "${REPO_ROOT}/audit/overlay/." "${airoot}/"
+    [[ -x "${REPO_ROOT}/audit/stage.sh" ]] || die "${E_REPO}" "audit/stage.sh missing or not executable"
+    "${REPO_ROOT}/audit/stage.sh" "${airoot}"
   elif grep -rqE 'baseline-audit|usr/local/lib/baseline' "${profile}"; then
     die "${E_REPO}" "audit traces found in a release variant: $(grep -rlE 'baseline-audit|usr/local/lib/baseline' "${profile}" | head -n 3 | tr '\n' ' ')"
   fi
