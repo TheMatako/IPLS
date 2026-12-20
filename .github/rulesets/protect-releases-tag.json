@@ -1,0 +1,47 @@
+{
+  "id": 26366879,
+  "name": "protect-releases-tag",
+  "target": "tag",
+  "source_type": "Repository",
+  "source": "TheMatako/IPLS",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/tags/v*"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "creation"
+    },
+    {
+      "type": "update"
+    }
+  ],
+  "bypass_actors": [
+    {
+      "actor_id": 5,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "always"
+    },
+    {
+      "actor_id": 94116371,
+      "actor_type": "User",
+      "bypass_mode": "always"
+    },
+    {
+      "actor_id": 146205585,
+      "actor_type": "User",
+      "bypass_mode": "always"
+    }
+  ]
+}
