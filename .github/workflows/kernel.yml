@@ -1,0 +1,79 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/kernel.yml
+# Purpose : Build and publish standalone linux-ipls kernel pre-releases
+# ==============================================================================
+#
+# Triggered on kernel-* tags (e.g., kernel-v0.1.0) or manual dispatch.
+# Publishes the compiled package and local pacman repository tarball as a
+# GitHub Pre-release so users can install linux-ipls standalone and iso.yml
+# can reuse it without recompiling on every ISO tag.
+
+name: Kernel
+
+on:
+  push:
+    tags:
+      - 'kernel-*'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build_kernel:
+    name: Compile kernel
+    uses: ./.github/workflows/_build-kernel.yml
+    with:
+      require_custom_kernel: true
+      check_tag_ancestor: true
+      release_branch: main
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish kernel pre-release
+    needs: build_kernel
+    if: github.ref_type == 'tag' && needs.build_kernel.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    environment: kernel
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download kernel artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ipls-kernel-repo
+          path: dist
+
+      - name: Verify checksums across job boundary
+        working-directory: dist
+        run: sha256sum --check --strict -- SHA256SUMS
+
+      - name: Attest kernel repository provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/ipls-kernel-repo.tar.zst'
+
+      - name: Create GitHub Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016  # backticks are literal Markdown here
+          notes="$(printf 'Standalone `linux-ipls` kernel package and local pacman repository.\nVerify integrity: `sha256sum -c SHA256SUMS`\nVerify provenance: `gh attestation verify ipls-kernel-repo.tar.zst --repo %s`\n' \
+            "${GITHUB_REPOSITORY}")"
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
+            --prerelease \
+            --title "IPLS Kernel ${TAG}" \
+            --notes "${notes}"

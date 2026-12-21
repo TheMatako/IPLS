@@ -1,0 +1,177 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/_build-kernel.yml
+# Purpose : Reusable pipeline planning, building, and packaging the IPLS kernel
+# ==============================================================================
+#
+# Called by kernel.yml (standalone kernel-* pre-releases), release.yml (major
+# vX.0.0 builds), and audit-iso.yml (major vX.0.0-audit builds).
+# When KERNEL_PKG is "linux" or "linux-hardened", compilation is skipped.
+
+name: Build Kernel (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      kernel_pkg_override:
+        description: 'Kernel package override: auto | linux | linux-hardened | linux-ipls'
+        required: false
+        type: string
+        default: 'auto'
+      require_custom_kernel:
+        description: 'Fail if KERNEL_PKG is not linux-ipls or kernel/PKGBUILD is missing'
+        required: false
+        type: boolean
+        default: false
+      check_tag_ancestor:
+        description: 'Verify that a pushed tag is reachable from release_branch'
+        required: false
+        type: boolean
+        default: true
+      release_branch:
+        description: 'Branch a release tag must be reachable from'
+        required: false
+        type: string
+        default: 'main'
+    outputs:
+      built:
+        description: 'Whether a custom kernel repository artifact was built and uploaded'
+        value: ${{ jobs.plan.outputs.should_build }}
+      kernel_pkg:
+        description: 'Effective kernel package name selected for this run'
+        value: ${{ jobs.plan.outputs.kernel_pkg }}
+
+permissions: {}
+
+jobs:
+  plan:
+    name: Resolve kernel build plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_build: ${{ steps.resolve.outputs.should_build }}
+      kernel_pkg: ${{ steps.resolve.outputs.kernel_pkg }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure the tagged commit is reachable from the release branch
+        if: github.ref_type == 'tag' && inputs.check_tag_ancestor
+        env:
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "${RELEASE_BRANCH}"
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${RELEASE_BRANCH}"; then
+            echo "::error::${GITHUB_REF_NAME} does not point to a commit reachable from ${RELEASE_BRANCH}"
+            exit 1
+          fi
+
+      - name: Decide whether custom kernel compilation is needed
+        id: resolve
+        env:
+          OVERRIDE: ${{ inputs.kernel_pkg_override }}
+          REQUIRE_CUSTOM: ${{ inputs.require_custom_kernel }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source archiso/airootfs/etc/ipls/install.conf
+          : "${KERNEL_PKG:?KERNEL_PKG must be set in install.conf}"
+
+          effective="${KERNEL_PKG}"
+          if [[ "${OVERRIDE}" != "auto" ]]; then
+            effective="${OVERRIDE}"
+          fi
+
+          case "${effective}" in
+            linux | linux-hardened | linux-ipls) ;;
+            *)
+              echo "::error::Unsupported kernel package '${effective}' (expected linux, linux-hardened, or linux-ipls)"
+              exit 1
+              ;;
+          esac
+
+          if [[ "${effective}" != "linux-ipls" ]]; then
+            if [[ "${REQUIRE_CUSTOM}" == "true" ]]; then
+              echo "::error::KERNEL_PKG is '${effective}', not 'linux-ipls': nothing to compile for a kernel release"
+              exit 1
+            fi
+            echo "::notice::Using archive kernel package '${effective}'; skipping custom kernel build"
+            echo "should_build=false" >> "${GITHUB_OUTPUT}"
+            echo "kernel_pkg=${effective}" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if [[ ! -f kernel/PKGBUILD ]]; then
+            if [[ "${REQUIRE_CUSTOM}" == "true" ]]; then
+              echo "::error::kernel/PKGBUILD not found yet. Add kernel/PKGBUILD before tagging a kernel-* release."
+              exit 1
+            fi
+            echo "::warning::kernel/PKGBUILD not found yet; skipping custom kernel build and falling back to stock 'linux'"
+            echo "should_build=false" >> "${GITHUB_OUTPUT}"
+            echo "kernel_pkg=linux" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "should_build=true" >> "${GITHUB_OUTPUT}"
+          echo "kernel_pkg=linux-ipls" >> "${GITHUB_OUTPUT}"
+
+  build:
+    name: Build linux-ipls package
+    needs: plan
+    if: needs.plan.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    container:
+      image: archlinux:base-devel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed git sudo python zstd
+          # makepkg refuses to run as root.
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build linux-ipls and package local repository
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          chown -R builder: "${GITHUB_WORKSPACE}"
+          sudo -u builder -H env MAKEFLAGS="-j$(nproc)" bash "${GITHUB_WORKSPACE}/kernel/build.sh"
+
+          install -d -m 0755 kernel-dist
+          tar --zstd -C kernel/out/repo -cf kernel-dist/ipls-kernel-repo.tar.zst .
+          cp -- kernel/out/repo/*.pkg.tar.* kernel-dist/
+          {
+            printf 'kernel_pkg=linux-ipls\n'
+            printf 'source_ref=%s\n' "${GITHUB_REF_NAME}"
+            printf 'commit_sha=%s\n' "${GITHUB_SHA}"
+            printf 'built_utc=%s\n' "$(date -u +%FT%TZ)"
+          } > kernel-dist/KERNEL-INFO.txt
+          ( cd kernel-dist && sha256sum -- ipls-kernel-repo.tar.zst ./*.pkg.tar.* KERNEL-INFO.txt > SHA256SUMS )
+
+      - name: Upload kernel repository artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ipls-kernel-repo
+          path: kernel-dist
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

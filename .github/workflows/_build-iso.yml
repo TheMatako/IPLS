@@ -1,0 +1,372 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/_build-iso.yml
+# Purpose : Reusable pipeline verifying, assembling, building, and releasing ISOs
+# ==============================================================================
+#
+# Shared pipeline called by iso.yml, release.yml (variant "release"), and
+# audit-iso.yml (variant "audit").
+#
+# kernel_source modes:
+#   - artifact : consume ipls-kernel-repo produced by _build-kernel.yml in this run
+#   - latest   : download the newest kernel-* GitHub pre-release (never compiles)
+#   - none     : use archive stock kernel (linux or linux-hardened)
+
+name: Build ISO (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      variant:
+        description: 'ISO flavour: "release" (clean distribution) or "audit"'
+        required: true
+        type: string
+      tag_prefix:
+        description: 'Prefix removed from the tag to compute the version (normally "v")'
+        required: false
+        type: string
+        default: 'v'
+      tag_suffix:
+        description: 'Suffix removed from the tag to compute the version ("" or "-audit")'
+        required: false
+        type: string
+        default: ''
+      release_branch:
+        description: 'Branch a release tag must be reachable from'
+        required: false
+        type: string
+        default: 'main'
+      kernel_source:
+        description: 'Where to obtain the kernel: artifact | latest | none'
+        required: false
+        type: string
+        default: 'latest'
+      kernel_built:
+        description: 'Set to true when _build-kernel.yml uploaded an artifact in this run'
+        required: false
+        type: boolean
+        default: false
+      kernel_pkg_override:
+        description: 'Kernel package override: auto | linux | linux-hardened | linux-ipls'
+        required: false
+        type: string
+        default: 'auto'
+      allow_missing_kernel:
+        description: 'Fallback to stock linux if kernel/PKGBUILD and kernel-* releases do not exist yet'
+        required: false
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify ref and quality gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure the tagged commit is reachable from the release branch
+        if: github.ref_type == 'tag'
+        env:
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "${RELEASE_BRANCH}"
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${RELEASE_BRANCH}"; then
+            echo "::error::${GITHUB_REF_NAME} does not point to a commit reachable from ${RELEASE_BRANCH}"
+            exit 1
+          fi
+
+      - name: Install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          sudo npm install -g markdownlint-cli
+
+      - name: Run quality gate
+        run: make check
+
+      - name: Check that the pinned Arch Archive snapshot exists
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source archiso/airootfs/etc/ipls/install.conf
+          : "${ARCHIVE_DATE:?ARCHIVE_DATE must be set in install.conf}"
+          curl -fsSI --max-time 30 -o /dev/null -- \
+            "https://archive.archlinux.org/repos/${ARCHIVE_DATE}/core/os/x86_64/core.db"
+
+  build:
+    name: Build ISO
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      kernel_ref: ${{ steps.kernel_prep.outputs.kernel_ref }}
+    container:
+      image: archlinux:base-devel
+      options: --privileged   # mkarchiso needs mount/chroot capabilities
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed archiso git grub github-cli zstd
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download kernel artifact from current run
+        if: inputs.kernel_source == 'artifact' && inputs.kernel_built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ipls-kernel-repo
+          path: kernel-dl
+
+      - name: Resolve kernel source for ISO assembly
+        id: kernel_prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KERNEL_SOURCE: ${{ inputs.kernel_source }}
+          KERNEL_BUILT: ${{ inputs.kernel_built }}
+          OVERRIDE: ${{ inputs.kernel_pkg_override }}
+          ALLOW_MISSING: ${{ inputs.allow_missing_kernel }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source archiso/airootfs/etc/ipls/install.conf
+          : "${KERNEL_PKG:?KERNEL_PKG must be set in install.conf}"
+
+          effective="${KERNEL_PKG}"
+          if [[ "${OVERRIDE}" != "auto" ]]; then
+            effective="${OVERRIDE}"
+          fi
+
+          case "${effective}" in
+            linux | linux-hardened | linux-ipls) ;;
+            *)
+              echo "::error::Unsupported kernel package '${effective}'"
+              exit 1
+              ;;
+          esac
+
+          use_local_repo=false
+          kernel_ref="archive:${effective}"
+
+          if [[ "${effective}" == "linux-ipls" ]]; then
+            if [[ "${KERNEL_SOURCE}" == "artifact" ]]; then
+              if [[ "${KERNEL_BUILT}" == "true" ]]; then
+                ( cd kernel-dl && sha256sum --check --strict -- SHA256SUMS )
+                install -d -m 0755 kernel-repo
+                tar --zstd -xf kernel-dl/ipls-kernel-repo.tar.zst -C kernel-repo
+                use_local_repo=true
+                kernel_ref="fresh-build:${GITHUB_SHA::12}"
+              elif [[ "${ALLOW_MISSING}" == "true" && ! -f kernel/PKGBUILD ]]; then
+                echo "::warning::No custom kernel built (kernel/PKGBUILD missing); falling back to stock 'linux'"
+                effective="linux"
+                kernel_ref="archive:linux (fallback: no kernel/PKGBUILD)"
+              else
+                echo "::error::kernel_source=artifact requested linux-ipls but no kernel artifact was built"
+                exit 1
+              fi
+            elif [[ "${KERNEL_SOURCE}" == "latest" ]]; then
+              latest_tag="$(gh release list \
+                --repo "${GITHUB_REPOSITORY}" \
+                --exclude-drafts \
+                --limit 100 \
+                --json tagName,publishedAt \
+                --jq '[.[] | select(.tagName | startswith("kernel-"))] | sort_by(.publishedAt) | reverse | .[0].tagName // ""')"
+              if [[ -z "${latest_tag}" ]]; then
+                if [[ "${ALLOW_MISSING}" == "true" && ! -f kernel/PKGBUILD ]]; then
+                  echo "::warning::No kernel-* pre-release found and kernel/PKGBUILD missing; falling back to stock 'linux'"
+                  effective="linux"
+                  kernel_ref="archive:linux (fallback: no kernel-* release)"
+                else
+                  echo "::error::No kernel-* pre-release found. Tag and publish a kernel-* release first."
+                  exit 1
+                fi
+              else
+                echo "::notice::Using latest published kernel pre-release: ${latest_tag}"
+                install -d -m 0755 kernel-dl kernel-repo
+                gh release download "${latest_tag}" \
+                  --repo "${GITHUB_REPOSITORY}" \
+                  --dir kernel-dl \
+                  --pattern 'ipls-kernel-repo.tar.zst' \
+                  --pattern 'SHA256SUMS'
+                (
+                  cd kernel-dl
+                  line="$(grep -E '  ipls-kernel-repo\.tar\.zst$' SHA256SUMS)"
+                  [[ -n "${line}" ]] || { echo "::error::ipls-kernel-repo.tar.zst missing from SHA256SUMS"; exit 1; }
+                  printf '%s\n' "${line}" | sha256sum --check --strict -
+                )
+                tar --zstd -xf kernel-dl/ipls-kernel-repo.tar.zst -C kernel-repo
+                use_local_repo=true
+                kernel_ref="release:${latest_tag}"
+              fi
+            elif [[ "${KERNEL_SOURCE}" == "none" ]]; then
+              echo "::notice::kernel_source=none; falling back to stock 'linux'"
+              effective="linux"
+              kernel_ref="archive:linux (kernel_source=none)"
+            else
+              echo "::error::Unknown kernel_source '${KERNEL_SOURCE}'"
+              exit 1
+            fi
+          fi
+
+          echo "effective_pkg=${effective}" >> "${GITHUB_OUTPUT}"
+          echo "use_local_repo=${use_local_repo}" >> "${GITHUB_OUTPUT}"
+          echo "kernel_ref=${kernel_ref}" >> "${GITHUB_OUTPUT}"
+
+      - name: Assemble profile and build ISO with mkarchiso
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          VARIANT: ${{ inputs.variant }}
+          TAG_PREFIX: ${{ inputs.tag_prefix }}
+          TAG_SUFFIX: ${{ inputs.tag_suffix }}
+          EFFECTIVE_PKG: ${{ steps.kernel_prep.outputs.effective_pkg }}
+          USE_LOCAL_REPO: ${{ steps.kernel_prep.outputs.use_local_repo }}
+          KERNEL_REF: ${{ steps.kernel_prep.outputs.kernel_ref }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            IPLS_VERSION="${REF_NAME#"${TAG_PREFIX}"}"
+            IPLS_VERSION="${IPLS_VERSION%"${TAG_SUFFIX}"}"
+          else
+            IPLS_VERSION="dev"
+          fi
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export IPLS_VERSION SOURCE_DATE_EPOCH
+
+          args=(--variant "${VARIANT}" --out build/profile)
+          if [[ "${USE_LOCAL_REPO}" == "true" ]]; then
+            args+=(--kernel-repo kernel-repo)
+          else
+            args+=(--allow-no-kernel)
+          fi
+          bash tools/assemble-profile.sh "${args[@]}"
+
+          # Apply effective KERNEL_PKG inside the staged profile only (never modifies Git).
+          sed -i "s/^KERNEL_PKG=.*/KERNEL_PKG=\"${EFFECTIVE_PKG}\"/" \
+            build/profile/airootfs/etc/ipls/install.conf
+          printf 'kernel_source=%s\n' "${KERNEL_REF}" \
+            >> build/profile/airootfs/usr/local/share/ipls/BUILD-INFO
+
+          install -d -m 0755 work out
+          mkarchiso -v -w work -o out build/profile
+
+      - name: Size gate, checksum and package list
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          isos=(out/*.iso)
+          if (( ${#isos[@]} != 1 )); then
+            echo "::error::expected exactly one ISO, found ${#isos[@]}"
+            exit 1
+          fi
+          iso="${isos[0]##*/}"
+          size="$(stat -c %s -- "out/${iso}")"
+          # GitHub Releases accept at most 2 GiB per asset.
+          if (( size >= 2147483648 )); then
+            echo "::error::${iso} is ${size} bytes, above the 2 GiB release asset limit"
+            exit 1
+          fi
+          ( cd out && sha256sum -- "${iso}" > "${iso}.sha256" )
+          if [[ -f work/iso/arch/pkglist.x86_64.txt ]]; then
+            cp -- work/iso/arch/pkglist.x86_64.txt "out/${iso%.iso}.pkglist.txt"
+          else
+            echo "::warning::pkglist.x86_64.txt not found, skipping package manifest"
+          fi
+          df -h .
+
+      - name: Upload build output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ipls-iso-${{ inputs.variant }}
+          path: |
+            out/*.iso
+            out/*.sha256
+            out/*.pkglist.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    # Environments "release" and "audit": put required reviewers on "release" only.
+    environment: ${{ inputs.variant }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download build output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ipls-iso-${{ inputs.variant }}
+          path: dist
+
+      - name: Verify checksum across the job boundary
+        working-directory: dist
+        run: sha256sum --check --strict -- ./*.sha256
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/*.iso'
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VARIANT: ${{ inputs.variant }}
+          KERNEL_REF: ${{ needs.build.outputs.kernel_ref }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          isos=(dist/*.iso)
+          if (( ${#isos[@]} != 1 )); then
+            echo "::error::expected exactly one ISO in dist/, found ${#isos[@]}"
+            exit 1
+          fi
+          iso="${isos[0]##*/}"
+          flags=()
+          title="IPLS ${TAG}"
+          extra=""
+          if [[ "${VARIANT}" == "audit" ]]; then
+            flags+=(--prerelease)
+            title="IPLS audit ${TAG}"
+            extra="Not for distribution."$'\n'
+          else
+            case "${TAG}" in
+              v0.* | *-rc.*) flags+=(--prerelease) ;;
+              *) ;;
+            esac
+          fi
+          # shellcheck disable=SC2016  # backticks are literal Markdown here
+          notes="$(printf '%sKernel source: `%s`\nVerify integrity: `sha256sum -c %s.sha256`\nVerify provenance: `gh attestation verify %s --repo %s`\n' \
+            "${extra}" "${KERNEL_REF}" "${iso}" "${iso}" "${GITHUB_REPOSITORY}")"
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
+            --title "${title}" \
+            --notes "${notes}" \
+            "${flags[@]}"

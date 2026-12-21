@@ -1,0 +1,104 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/audit-iso.yml
+# Purpose : Trigger audit-variant ISO builds on *-audit tags and manual runs
+# ==============================================================================
+#
+# Everything audit-related stays in audit/ and in this file so the clean
+# distribution workflows never contain it. Non-major *-audit tags reuse the
+# latest kernel-* pre-release; major vX.0.0-audit tags rebuild from source.
+
+name: Audit ISO
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+-audit'
+  workflow_dispatch:
+    inputs:
+      kernel_mode:
+        description: 'Kernel strategy: latest (reuse kernel-*) | build (rebuild) | none (stock)'
+        required: false
+        type: choice
+        default: 'latest'
+        options:
+          - latest
+          - build
+          - none
+      kernel_pkg:
+        description: 'Kernel package override (auto follows install.conf)'
+        required: false
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - linux
+          - linux-hardened
+          - linux-ipls
+
+permissions: {}
+
+concurrency:
+  group: audit-iso-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  classify:
+    name: Select kernel strategy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      kernel_mode: ${{ steps.mode.outputs.kernel_mode }}
+    steps:
+      - name: Determine whether to rebuild kernel
+        id: mode
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_MODE: ${{ inputs.kernel_mode }}
+        run: |
+          set -euo pipefail
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ "${REF_NAME}" =~ ^v[0-9]+\.0\.0-audit$ ]]; then
+              echo "kernel_mode=build" >> "${GITHUB_OUTPUT}"
+            else
+              echo "kernel_mode=latest" >> "${GITHUB_OUTPUT}"
+            fi
+          else
+            echo "kernel_mode=${INPUT_MODE:-latest}" >> "${GITHUB_OUTPUT}"
+          fi
+
+  kernel:
+    name: Build kernel for major audit tag
+    needs: classify
+    if: needs.classify.outputs.kernel_mode == 'build'
+    uses: ./.github/workflows/_build-kernel.yml
+    with:
+      kernel_pkg_override: ${{ inputs.kernel_pkg || 'auto' }}
+      require_custom_kernel: false
+      check_tag_ancestor: true
+      release_branch: main
+    permissions:
+      contents: read
+
+  iso:
+    name: Build and release audit ISO
+    needs: [ classify, kernel ]
+    if: ${{ !cancelled() && needs.classify.result == 'success' && (needs.kernel.result == 'success' || needs.kernel.result == 'skipped') }}
+    uses: ./.github/workflows/_build-iso.yml
+    with:
+      variant: audit
+      tag_prefix: 'v'
+      tag_suffix: '-audit'
+      release_branch: main
+      kernel_source: ${{ needs.classify.outputs.kernel_mode == 'build' && 'artifact' || needs.classify.outputs.kernel_mode }}
+      kernel_built: ${{ needs.kernel.outputs.built == 'true' }}
+      kernel_pkg_override: ${{ needs.kernel.outputs.kernel_pkg || inputs.kernel_pkg || 'auto' }}
+      allow_missing_kernel: true  # Flip to false once kernel-v* is published
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
