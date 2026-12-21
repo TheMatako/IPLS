@@ -1,6 +1,7 @@
 {
     "files.associations": {
-        "LICENSE": "plaintext"
+        "LICENSE": "plaintext",
+        "payload/MODES": "plaintext"
     },
     "[markdown]": {
         "editor.edefaultFormatter": "DavidAnson.vscode-markdownlint",
