@@ -6,8 +6,7 @@
 # Purpose : Reusable pipeline planning, building, and packaging the IPLS kernel
 # ==============================================================================
 #
-# Called by kernel.yml (standalone kernel-* pre-releases), release.yml (major
-# vX.0.0 builds), and audit-iso.yml (major vX.0.0-audit builds).
+# Called by standalone kernel releases (kernel.yml) and ISO build pipelines.
 # When KERNEL_PKG is "linux" or "linux-hardened", compilation is skipped.
 
 name: Build Kernel (reusable)

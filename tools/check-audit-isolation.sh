@@ -28,6 +28,7 @@ readonly -a ALLOWED=(
   'audit/*'
   '.github/workflows/audit-iso.yml'
   '.github/workflows/_build-iso.yml'
+  '.github/workflows/README.md'
   'tools/assemble-profile.sh'
   'tools/check-audit-isolation.sh'
   'README.md'
