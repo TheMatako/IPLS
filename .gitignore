@@ -1,24 +1,38 @@
 # ==============================================================================
-# IPLS - .gitignore
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .gitignore
+# Purpose : Exclude build artifacts, kernel scratchpads, and local secrets
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
 # 1. Archiso & Package Build Artifacts (makepkg / mkarchiso)
 # ------------------------------------------------------------------------------
-# Output directory containing built ISOs
+# Output and staging directories
 out/
 out_dir/
+build/
+dist/
 *.iso
 *.iso.sha256
 *.iso.sig
+*.pkglist.txt
 
 # Archiso scratch / working directories
 work/
 work_dir/
 
-# makepkg build trees and local packages
-src/
-pkg/
+# Kernel build trees, downloads, and local packages
+kernel/src/
+kernel/pkg/
+kernel/out/
+kernel/*.tar.*
+kernel/*.sign
+kernel/.config*
+kernel-dist/
+kernel-dl/
+kernel-repo/
 *.pkg.tar.*
 *.pkg.tar.zst
 *.pkg.tar.xz
@@ -44,7 +58,8 @@ Cargo.lock.backup
 # ------------------------------------------------------------------------------
 # 3. Security & Secrets Protection
 # ------------------------------------------------------------------------------
-# Private keys and keyrings (do NOT block public .crt/.pub)
+# Private keys, module signing keys, and keyrings (do NOT block public .crt/.pub)
+kernel/keys/
 *.key
 *.priv
 *.pfx
@@ -54,7 +69,8 @@ id_rsa*
 id_ed25519*
 !id_*.pub
 
-# Local environment variables and sensitive profiles
+# Per-machine installer overrides and local environment secrets
+machine.conf
 .env
 .env.*
 *.secret

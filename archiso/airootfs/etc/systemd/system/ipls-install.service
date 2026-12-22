@@ -1,0 +1,23 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : archiso/airootfs/etc/systemd/system/ipls-install.service
+# Purpose : Start the unattended IPLS installer automatically on live ISO boot
+# ==============================================================================
+
+[Unit]
+Description=IPLS - unattended installer (ERASES the target disk)
+ConditionPathExists=/etc/ipls/install.conf
+After=pacman-init.service systemd-networkd.service systemd-resolved.service systemd-timesyncd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/ipls/install.sh
+StandardInput=null
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
