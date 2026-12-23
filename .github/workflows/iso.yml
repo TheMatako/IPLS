@@ -1,0 +1,52 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/iso.yml
+# Purpose : Build non-major clean ISOs reusing the latest published kernel
+# ==============================================================================
+#
+# Never recompiles the kernel. Matches non-major tags (v0.x.y, v1.y.z, RCs)
+# while excluding major tags (vX.0.0), which belong to release.yml.
+
+name: ISO
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
+      - '!v[0-9]+.0.0'
+  workflow_dispatch:
+    inputs:
+      kernel_pkg:
+        description: 'Kernel package override (auto follows install.conf)'
+        required: false
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - linux
+          - linux-hardened
+          - linux-ipls
+
+permissions: {}
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  iso:
+    uses: ./.github/workflows/_build-iso.yml
+    with:
+      variant: release
+      tag_prefix: 'v'
+      release_branch: main
+      kernel_source: latest
+      kernel_pkg_override: ${{ inputs.kernel_pkg || 'auto' }}
+      allow_missing_kernel: true  # Flip to false once kernel-v* is published
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write

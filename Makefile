@@ -1,8 +1,15 @@
-# IPLS - Engineering Pre-flight Checks & Automation Interface
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : Makefile
+# Purpose : Engineering pre-flight quality gates and local automation interface
+# ==============================================================================
+
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
-.PHONY: all check check-shell check-docs check-rust clean help
+.PHONY: all check check-shell check-docs check-isolation check-profile check-rust clean help
 
 # Default target executed when running 'make'
 all: check
@@ -16,8 +23,8 @@ help:
 	@echo "Targets:"
 	@sed -n 's/^## //p' $(MAKEFILE_LIST) | column -t -s ':'
 
-## check: Run all pre-flight quality gates (Shell + Docs + Rust)
-check: check-shell check-docs check-rust
+## check: Run all pre-flight quality gates (Shell + Docs + Isolation + Profile + Rust)
+check: check-shell check-docs check-isolation check-profile check-rust
 	@echo "==> [PASS] All pre-flight checks completed with zero warnings."
 
 ## check-shell: Static analysis of shell scripts, PKGBUILDs, and hooks via shellcheck
@@ -28,10 +35,15 @@ check-shell:
 		exit 1; \
 	fi
 	@FILES=$$(find . -type f \( -name "*.sh" -o -name "PKGBUILD" -o -name "*.hook" \) \
-		-not -path "*/.*" \
+		-not -path "./.git/*" \
 		-not -path "./work/*" \
 		-not -path "./out/*" \
-		-not -path "./target/*"); \
+		-not -path "./build/*" \
+		-not -path "./dist/*" \
+		-not -path "./target/*" \
+		-not -path "./kernel/src/*" \
+		-not -path "./kernel/pkg/*" \
+		-not -path "./kernel/out/*"); \
 	if [ -n "$$FILES" ]; then \
 		echo "$$FILES" | xargs shellcheck --severity=style || exit 1; \
 		echo "    [OK] Shell verification passed without warnings."; \
@@ -48,16 +60,37 @@ check-docs:
 		exit 1; \
 	fi
 	@FILES=$$(find . -type f -name "*.md" \
-		-not -path "*/.*" \
+		-not -path "./.git/*" \
+		-not -path "./node_modules/*" \
 		-not -path "./work/*" \
 		-not -path "./out/*" \
-		-not -path "./target/*"); \
+		-not -path "./build/*" \
+		-not -path "./dist/*" \
+		-not -path "./target/*" \
+		-not -path "./kernel/src/*" \
+		-not -path "./kernel/pkg/*" \
+		-not -path "./kernel/out/*"); \
 	if [ -n "$$FILES" ]; then \
 		echo "$$FILES" | xargs markdownlint --config .markdownlint.json || exit 1; \
 		echo "    [OK] Markdown documentation compliant."; \
 	else \
 		echo "    [SKIP] No Markdown documentation files found."; \
 	fi
+
+## check-isolation: Verify that audit internals never leak outside audit/
+check-isolation:
+	@echo "==> [ISOLATION] Verifying audit module isolation..."
+	@bash tools/check-audit-isolation.sh
+	@echo "    [OK] Audit isolation verified."
+
+## check-profile: Dry-run Archiso profile assembly (release and audit) without mkarchiso
+check-profile:
+	@echo "==> [PROFILE] Dry-running Archiso profile assembly (release + audit)..."
+	@TMPDIR=$$(mktemp -d); \
+	trap 'rm -rf -- "$$TMPDIR"' EXIT; \
+	bash tools/assemble-profile.sh --variant release --out "$$TMPDIR/release" --allow-no-kernel; \
+	bash tools/assemble-profile.sh --variant audit --out "$$TMPDIR/audit" --allow-no-kernel; \
+	echo "    [OK] Profile assembly verified for release and audit variants."
 
 ## check-rust: Enforce formatting, strict clippy lints, and test suites
 check-rust:
@@ -91,6 +124,5 @@ v%:
 ## clean: Purge temporary build artifacts and scratchpads
 clean:
 	@echo "==> [CLEAN] Purging temporary build artifacts..."
-	@rm -rf out/ work/ target/
+	@rm -rf out/ work/ build/ dist/ kernel/out/ kernel/src/ kernel/pkg/ target/
 	@echo "    [OK] Scratchpads removed."
-

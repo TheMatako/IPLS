@@ -1,0 +1,65 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : .github/workflows/release.yml
+# Purpose : Rebuild kernel from source and release major IPLS ISOs (vX.0.0)
+# ==============================================================================
+#
+# Matches ONLY major tags (v1.0.0, v2.0.0, ...). Rebuilds linux-ipls from the
+# tagged commit (when kernel/PKGBUILD is present and KERNEL_PKG=linux-ipls)
+# before assembling and publishing the stable ISO release.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.0.0'
+  workflow_dispatch:
+    inputs:
+      kernel_pkg:
+        description: 'Kernel package override (auto follows install.conf)'
+        required: false
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - linux
+          - linux-hardened
+          - linux-ipls
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  kernel:
+    name: Build kernel from source
+    uses: ./.github/workflows/_build-kernel.yml
+    with:
+      kernel_pkg_override: ${{ inputs.kernel_pkg || 'auto' }}
+      require_custom_kernel: false
+      check_tag_ancestor: true
+      release_branch: main
+    permissions:
+      contents: read
+
+  iso:
+    name: Build and publish major ISO
+    needs: kernel
+    uses: ./.github/workflows/_build-iso.yml
+    with:
+      variant: release
+      tag_prefix: 'v'
+      release_branch: main
+      kernel_source: artifact
+      kernel_built: ${{ needs.kernel.outputs.built == 'true' }}
+      kernel_pkg_override: ${{ needs.kernel.outputs.kernel_pkg }}
+      allow_missing_kernel: true  # Flip to false once kernel/PKGBUILD is added
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write

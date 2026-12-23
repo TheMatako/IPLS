@@ -1,0 +1,26 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : payload/MODES
+# Purpose : Declare non-default POSIX permissions for files under payload/
+# ==============================================================================
+#
+# WHY THIS FILE EXISTS:
+#   Git only tracks two file modes (0644 and 0755) and cannot preserve strict
+#   POSIX permissions required by security-critical tools (e.g., sudoers or
+#   firewall rules). During ISO assembly, tools/assemble-profile.sh reads this
+#   manifest and embeds the exact permissions into payload.tar.
+#
+# SYNTAX (one entry per line):
+#   <OCTAL_MODE> </absolute/target/path>
+#
+# RULES:
+#   - Blank lines and lines starting with '#' are ignored.
+#   - Every listed path must exist under payload/ (the build fails otherwise).
+#   - Only list files requiring permissions other than default 0644 or 0755.
+#
+# EXAMPLES:
+#   0440 /etc/sudoers.d/10-ipls
+#   0700 /etc/nftables.conf
+#   0640 /etc/audit/rules.d/30-hardening.rules

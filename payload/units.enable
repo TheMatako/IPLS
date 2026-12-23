@@ -1,0 +1,26 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : payload/units.enable
+# Purpose : Declare systemd units to enable on the installed target system
+# ==============================================================================
+#
+# WHY THIS FILE EXISTS:
+#   Installing a package on Arch Linux does not enable its systemd service by
+#   default. Instead of committing fragile symlinks under /etc/systemd/system/,
+#   install.sh reads this list and runs `systemctl enable` inside arch-chroot.
+#
+# SYNTAX (one unit name per line):
+#   <unit>.service (or .socket / .timer)
+#
+# RULES:
+#   - Blank lines and lines starting with '#' are ignored.
+#   - systemd-networkd, systemd-resolved, and systemd-timesyncd are already
+#     enabled unconditionally by install.sh; do not duplicate them here.
+#   - The package providing each listed unit must be installed on the target.
+#
+# EXAMPLES:
+#   nftables.service
+#   apparmor.service
+#   auditd.service

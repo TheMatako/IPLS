@@ -1,0 +1,25 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : payload/units.mask
+# Purpose : Declare systemd units to mask on the installed target system
+# ==============================================================================
+#
+# WHY THIS FILE EXISTS:
+#   Unlike `disable` (which still allows D-Bus or dependency activation),
+#   `mask` symlinks a unit to /dev/null so it can never be started. Storing
+#   /dev/null symlinks in Git breaks on Windows checkouts; install.sh reads
+#   this list and runs `systemctl mask` cleanly inside arch-chroot instead.
+#
+# SYNTAX (one unit name per line):
+#   <unit>.service (or .socket / .target)
+#
+# RULES:
+#   - Blank lines and lines starting with '#' are ignored.
+#   - Only mask services verified not to break boot, networking, or auditing.
+#
+# EXAMPLES:
+#   systemd-homed.service
+#   systemd-userdbd.service
+#   debug-shell.service

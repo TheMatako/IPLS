@@ -1,0 +1,16 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : kernel/khc-accepted.txt
+# Purpose : Decision register of kernel-hardening-checker FAILs knowingly accepted
+# ==============================================================================
+#
+# Format:
+#   OPTION_NAME   # reason (hardware need / measured perf cost / tool requirement)
+#
+# Intentionally empty at the start: khc-gate.sh then reports every FAIL of the
+# current kernel .config. Blank lines and lines starting with '#' are ignored.
+#
+# Example:
+# CONFIG_X86_MSR   # needed by tool X on the target laptop; revisit when removed
