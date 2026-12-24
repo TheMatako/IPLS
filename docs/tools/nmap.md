@@ -1,4 +1,5 @@
 ---
+title: Nmap
 package: nmap
 summary: Discover hosts, open ports, and services on a network
 tags:
@@ -21,15 +22,15 @@ Below are the key flags from the official Nmap reference specification:
 
 | Parameter / Flag | Full Flag | Description | Recommended Usage / Notes |
 | ----- | ----- | ----- | ----- |
-| `-sS` | `--stealth` | TCP SYN scan (Half-open scanning). | Default scan type for privileged users. Fast and stealthy (does not complete TCP 3-way handshake). |
-| `-sT` | `--connect` | TCP Connect scan. | Default scan type for non-root users. Completes the full TCP 3-way handshake. |
+| `-sS` | N/A | TCP SYN scan (Half-open scanning). | Default scan type for privileged users. Fast and stealthy (does not complete TCP 3-way handshake). |
+| `-sT` | N/A | TCP Connect scan. | Default scan type for non-root users. Completes the full TCP 3-way handshake. |
 | `-sU` | N/A | UDP scan. | Used for scanning UDP services (DNS, SNMP, DHCP). Slower than TCP scanning. |
-| `-sV` | `--version-intensity` | Service/version detection. | Probes open ports to determine service name, software version, and banner info. |
-| `-O` | `--osscan-limit` | OS detection. | Enables remote OS detection using TCP/IP stack fingerprinting. Requires root. |
-| `-sC` | `--script=default` | Script scan using default NSE scripts. | Executes standard Nmap Scripting Engine scripts for basic vulnerability and service checks. |
+| `-sV` | N/A | Service/version detection. | Probes open ports to determine service name, software version, and banner info. |
+| `-O` | N/A | OS detection. | Enables remote OS detection using TCP/IP stack fingerprinting. Requires root. |
+| `-sC` | `--script=default` | Script scan using default NSE scripts. | Executes the default Nmap Scripting Engine scripts, mostly for service enumeration. Use `--script vuln` for vulnerability checks. |
 | `-p [ports]` | N/A | Port specification. | Define specific ports (e.g., `-p 80,443`), ranges (`-p 1-1024`), or all ports (`-p-`). |
 | `-T[0-5]` | N/A | Timing template. | Sets speed and aggression: `T0` (Paranoid), `T3` (Normal), `T4` (Aggressive - Recommended), `T5` (Insane). |
-| `-Pn` | N/A | Disable host discovery. | Treats all target IPs as online. Skips host discovery ICMP ping. Essential against firewalls blocking ICMP. |
+| `-Pn` | N/A | Disable host discovery. | Treats all target IPs as online and skips host discovery entirely, not only ICMP. Useful when a firewall blocks discovery probes, but slower on large ranges. |
 | `-oA [file]` | N/A | Output all formats. | Generates output simultaneously in standard (`.nmap`), XML (`.xml`), and Grepable (`.gnmap`) formats. |
 
 ## 3. Practical Examples
@@ -38,12 +39,12 @@ Below are the key flags from the official Nmap reference specification:
 
 #### Scenario
 
-Perform a standard enumeration scan against a target server to determine running services, software versions, operating system details, and basic vulnerabilities.
+Perform a standard enumeration scan against a target server to determine running services, software versions, and operating system details.
 
 #### Command Input
 
 ```bash
-sudo nmap -sS -sV -sC -O -p 1-1024 -T4 -oA target_enum 192.168.1.50
+sudo nmap -sS -sV -sC -O -p 1-1024 -T4 -oA target_enum 192.0.2.50
 ```
 
 #### Command Breakdown
@@ -52,18 +53,20 @@ sudo nmap -sS -sV -sC -O -p 1-1024 -T4 -oA target_enum 192.168.1.50
 * `nmap`: Base executable.
 * `-sS`: Uses fast TCP SYN scan.
 * `-sV`: Identifies exact software versions running on open ports.
-* `-sC`: Runs default NSE security and enumeration scripts.
+* `-sC`: Runs the default NSE enumeration scripts.
 * `-O`: Fingerprints the operating system.
 * `-p 1-1024`: Restricts scan to well-known ports (1 through 1024).
 * `-T4`: Uses aggressive timing for faster execution on modern networks.
 * `-oA target_enum`: Saves output files as `target_enum.nmap`, `target_enum.xml`, and `target_enum.gnmap`.
-* `192.168.1.50`: Target IP address.
+* `192.0.2.50`: Target IP address.
 
 #### Sample Output
 
+Illustrative output: values depend on the target.
+
 ```text
 Starting Nmap 7.94 ( https://nmap.org ) at 2026-10-08 12:00 UTC
-Nmap scan report for 192.168.1.50
+Nmap scan report for 192.0.2.50
 Host is up (0.0015s latency).
 Not shown: 1021 closed tcp ports (reset)
 PORT    STATE SERVICE  VERSION
@@ -88,7 +91,7 @@ Nmap done: 1 IP address (1 host up) scanned in 8.42 seconds
 
 * **Open Ports:** Ports `22` (SSH), `80` (HTTP), and `443` (HTTPS) are open.
 * **Service Details:** OpenSSH `8.9p1` and Apache httpd `2.4.52` are confirmed running.
-* **OS Details:** Linux kernel `5.X` (specifically Ubuntu).
+* **OS Details:** Linux kernel `5.X`. The service banners indicate Ubuntu.
 * **Next Steps:** Check Apache version for known CVEs or perform HTTP directory fuzzing on port 80/443.
 
 ---
@@ -97,33 +100,35 @@ Nmap done: 1 IP address (1 host up) scanned in 8.42 seconds
 
 #### Scenario
 
-Discover live hosts across a `/24` network segment and verify if web services (`80`, `443`, `8080`) are active, skipping host ping checks to bypass ICMP firewalls.
+Find the active web services (`80`, `443`, `8080`) on a local `/24` network segment, including on hosts that do not answer discovery probes.
 
 #### Command Input
 
 ```bash
-sudo nmap -sS -p 80,443,8080 -Pn --open 10.0.0.0/24 -oG web_hosts.gnmap
+sudo nmap -sS -p 80,443,8080 -Pn --open 192.0.2.0/24 -oG web_hosts.gnmap
 ```
 
 #### Command Breakdown
 
 * `-sS`: Performs stealthy SYN scanning.
 * `-p 80,443,8080`: Limits checks specifically to standard web traffic ports.
-* `-Pn`: Disables ICMP ping pre-check; scans ports on all IP addresses in the target subnet directly.
+* `-Pn`: Skips host discovery. On a local Ethernet network, Nmap still uses ARP to find hosts; on a remote network, every address is scanned.
 * `--open`: Filters output to display only target hosts that have at least one open port.
-* `10.0.0.0/24`: Scans the entire IP range from `10.0.0.1` to `10.0.0.254`.
+* `192.0.2.0/24`: Scans the 256 addresses from `192.0.2.0` to `192.0.2.255`.
 * `-oG web_hosts.gnmap`: Writes results in a grepable format for easy parsing with standard CLI tools (`grep`, `awk`).
 
 #### Sample Output
 
+Illustrative output: values depend on the target.
+
 ```text
 Starting Nmap 7.94 ( https://nmap.org ) at 2026-10-08 12:05 UTC
-Nmap scan report for 10.0.0.12
+Nmap scan report for 192.0.2.12
 Host is up (0.0020s latency).
 PORT   STATE SERVICE
 80/tcp open  http
 
-Nmap scan report for 10.0.0.45
+Nmap scan report for 192.0.2.45
 Host is up (0.0018s latency).
 PORT    STATE SERVICE
 80/tcp  open  http
@@ -134,31 +139,36 @@ Nmap done: 256 IP addresses (2 hosts up) scanned in 4.12 seconds
 
 #### Output Analysis
 
-* **Live Web Servers:** Identified two active hosts (`10.0.0.12` and `10.0.0.45`).
-* **Efficiency:** Skipped full-port sweeps and ping checks, completing subnet discovery in under 5 seconds.
+* **Live Web Servers:** Identified two active hosts (`192.0.2.12` and `192.0.2.45`).
+* **Efficiency:** Checking three ports instead of a full range keeps the scan of a local subnet short.
 
 ## 4. Key Considerations & Best Practices
 
 * **Privileges:** SYN scans (`-sS`), OS detection (`-O`), and raw packet creation require elevated privileges (`sudo` / root). Without root, Nmap defaults to TCP Connect scan (`-sT`).
 * **Performance Tuning:** Use `-T4` for modern networks. For large subnets, speed up scans using `--min-rate [packets/sec]` (e.g., `--min-rate 1000`).
-* **Bypassing Firewalls:** If a target host blocks ICMP echo requests (pings), Nmap might report the host as down. Always use `-Pn` when scanning firewalled environments.
+* **Bypassing Firewalls:** If a target host blocks discovery probes, Nmap might report it as down. Use `-Pn` when you know or suspect that the host is up, and avoid it on large ranges: inactive addresses are scanned too.
 * **Output Logging:** Always save scan results with `-oA [filename]` to preserve data for reporting and further automated processing.
 
 ## 5. Quick Cheat Sheet
 
 ```bash
 # Fast Ping Sweep (Identify live hosts only)
-nmap -sn 192.168.1.0/24
+nmap -sn 192.0.2.0/24
 
 # Quick scan of Top 100 most common ports
-nmap -F 10.10.10.10
+nmap -F 192.0.2.10
 
 # Scan ALL 65,535 TCP ports
-nmap -p- -T4 10.10.10.10
+nmap -p- -T4 192.0.2.10
 
 # Full aggressive scan (OS, versions, default scripts, traceroute)
-nmap -A -T4 10.10.10.10
+nmap -A -T4 192.0.2.10
 
 # Scan Top UDP ports
-sudo nmap -sU --top-ports 20 10.10.10.10
+sudo nmap -sU --top-ports 20 192.0.2.10
 ```
+
+## 6. References
+
+* [Nmap reference guide](https://nmap.org/book/man.html)
+* [Host discovery](https://nmap.org/book/man-host-discovery.html)
