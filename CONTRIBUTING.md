@@ -19,6 +19,20 @@ To keep our codebase reliable, auditable, and production-ready, all contributors
 
 ---
 
+### Tool wiki contributions
+
+`docs/index.md`, `docs/contributing.md`, `docs/tools.md`, and `docs/tools/` are
+published on GitHub Pages and can be edited directly in the browser. For these
+Pull Requests only, external contributors do not need an existing Issue, and may
+skip the *Security & Hardening Impact* section of the template. The
+English-only, no-secrets, and peer review rules still apply. See
+[How to contribute](docs/contributing.md).
+
+Any other file added to `docs/` must be listed under `exclude` in
+`docs/_config.yml`, otherwise it is published on the website.
+
+---
+
 ## 2. Branching Strategy (GitHub Flow)
 
 We follow a linear, branch-per-task model based on GitHub Flow:
