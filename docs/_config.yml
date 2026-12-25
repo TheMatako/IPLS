@@ -1,0 +1,42 @@
+# ==============================================================================
+# Project : IPLS - ISIMA Purple Linux System
+# Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
+# License : GPL-3.0-or-later
+# File    : docs/_config.yml
+# Purpose : Tool wiki configuration (GitHub Pages, "Deploy from a branch", /docs)
+# ==============================================================================
+
+title: IPLS Tool Wiki
+description: Cheat sheets for the tools of the ISIMA Purple Linux System
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+plugins:
+  - jekyll-include-cache
+  - jekyll-seo-tag
+
+# Internal records: kept in the repository, not published on the website.
+# Add every new non-wiki file of docs/ here.
+exclude:
+  - assets/
+  - network-infrastructure.md
+  - project-management.md
+  - repository-security.md
+  - state-of-the-art.md
+
+# Every page of docs/tools/ goes under "Tools" in the navigation.
+defaults:
+  - scope:
+      path: tools
+    values:
+      parent: Tools
+
+# "Edit this page" link shown at the bottom of each page.
+gh_edit_link: true
+gh_edit_link_text: Edit this page
+gh_edit_repository: https://github.com/TheMatako/IPLS
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: edit
+
+aux_links:
+  GitHub:
+    - https://github.com/TheMatako/IPLS
