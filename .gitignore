@@ -23,6 +23,11 @@ dist/
 work/
 work_dir/
 
+# [CHANGED] makepkg build trees, scoped to packaging directories only.
+# The previous unanchored "src/" and "pkg/" rules matched ANY directory with
+# those names, including src/rust/ and the src/ folder of every Cargo crate.
+/packages/**/src/
+/packages/**/pkg/
 # Kernel build trees, downloads, and local packages
 kernel/src/
 kernel/pkg/
@@ -37,10 +42,14 @@ kernel-repo/
 *.pkg.tar.zst
 *.pkg.tar.xz
 
+# [NEW] Release assets downloaded locally for verification
+/dist/
+*.pkglist.txt
+
 # ------------------------------------------------------------------------------
 # 2. Rust & Kernel Build Artifacts
 # ------------------------------------------------------------------------------
-# Rust targets
+# Rust targets (Cargo.lock is intentionally NOT ignored: builds use --locked)
 target/
 **/*.rs.bk
 Cargo.lock.backup

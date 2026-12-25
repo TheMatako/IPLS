@@ -111,6 +111,16 @@ check-rust:
 		echo "    [SKIP] No Cargo workspace detected yet. Skipping Rust verification."; \
 	fi
 
+# Dynamic rule to tag and push a version directly (e.g., make v1.0.0)
+v%:
+	@echo "[+] Checking Git repository status..."
+	@git diff --quiet && git diff --cached --quiet || (echo "[-] Error: You have uncommitted or staged changes." && exit 1)
+	@echo "[+] Creating annotated tag $*..."
+	git tag -a $@ -m "IPLS Release $*"
+	@echo "[+] Pushing tag $* to remote repository..."
+	git push origin $@
+	@echo "[+] Success: Tag $@ pushed. GitHub Actions CI/CD will generate the release!"
+
 ## clean: Purge temporary build artifacts and scratchpads
 clean:
 	@echo "==> [CLEAN] Purging temporary build artifacts..."
