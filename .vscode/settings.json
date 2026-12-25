@@ -1,13 +1,25 @@
 {
     "files.associations": {
         "LICENSE": "plaintext",
-        "payload/MODES": "plaintext"
+        "**/payload/MODES": "plaintext",
+        "**/kernel/fragments/*.config": "ini"
     },
     "[markdown]": {
-        "editor.edefaultFormatter": "DavidAnson.vscode-markdownlint",
+        "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
         "editor.formatOnSave": true,
         "editor.codeActionsOnSave": {
             "source.fixAll.markdownlint": "explicit"
         }
-    }
+    },
+    "better-comments.tags": [
+        {
+            "tag": "#",
+            "color": "#6B9AC4",
+            "strikethrough": false,
+            "underline": false,
+            "backgroundColor": "transparent",
+            "bold": false,
+            "italic": true
+        }
+    ]
 }
