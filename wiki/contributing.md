@@ -1,7 +1,3 @@
----
-nav_order: 3
----
-
 # How to contribute
 
 You only need a GitHub account. Everything can be done in the browser.
@@ -9,7 +5,7 @@ Pages are written in **English**.
 
 ## Fix an existing page
 
-1. Click **Edit this page** at the bottom of the page.
+1. Click the pencil icon at the top of the page.
 2. If GitHub asks, click **Fork this repository**.
 3. Edit the text, then click **Commit changes** or **Propose changes**.
 4. Click **Create pull request** and describe your change.
@@ -19,19 +15,20 @@ merge.
 
 ## Add a new tool
 
-1. [Create a new file in `docs/tools/`](https://github.com/TheMatako/IPLS/new/main/docs/tools).
+1. [Create a new file in `wiki/tools/`](https://github.com/TheMatako/IPLS/new/main/wiki/tools).
 2. Name it after its Arch package, in lowercase, for example `nmap.md`.
 3. Copy the [page template](#page-template) and replace everything in
    `[brackets]`.
 4. Propose your changes as described above.
 
-The navigation updates by itself.
+The menu and the tool list update by themselves.
 
 ## Fill in the template
 
 - **Header (between the `---` lines):** `title` is the short name shown in the
   menu, `package` the exact Arch package name. Use the tags `red-team`,
-  `blue-team`, or both, plus one or two topics such as `network` or `web`.
+  `blue-team`, or both, plus one or two topics such as `network` or `web`. All
+  four fields are required.
 - **Sections:** keep their names and order, so that every page reads the same
   way.
 - **Full Flag:** write the long form only if it does exactly the same thing as
@@ -176,6 +173,4 @@ Below are the most critical flags and options needed for day-to-day operations:
 - Outputs are sanitized: real addresses, host names, and credentials are replaced.
 - Examples use documentation addresses (`192.0.2.0/24`, `example.org`), never
   real targets.
-- Commands containing double curly braces are mentioned in the Pull Request: the
-  site generator needs them escaped.
 - Text is written in your own words, with links to the sources.

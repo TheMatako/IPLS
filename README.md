@@ -35,8 +35,10 @@ IPLS/
 │   ├── project-management.md     # Engineering playbook, ADR, and Kanban governance
 │   ├── repository-security.md    # Supply chain security, Dependabot, and push protection
 │   └── state-of-the-art.md       # Comparative study of Linux distributions (C1–C8 criteria)
+├── wiki/                         # Public tool wiki (mdBook, published on GitHub Pages)
 ├── .gitignore                    # Exclusions for build artifacts, Rust targets, and credentials
 ├── .markdownlint.json            # Markdown linting configuration rules
+├── book.toml                     # Tool wiki configuration (mdBook)
 ├── CONTRIBUTING.md               # Contribution rules, Conventional Commits, and PR lifecycle
 ├── LICENSE                       # GNU General Public License v3.0 (GPLv3)
 ├── Makefile                      # Local pre-flight automation interface (make check)

@@ -9,7 +9,7 @@
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
-.PHONY: all check check-shell check-docs check-isolation check-profile check-rust clean help
+.PHONY: all check check-shell check-docs check-isolation check-profile check-rust wiki wiki-serve clean help
 
 # Default target executed when running 'make'
 all: check
@@ -120,6 +120,19 @@ v%:
 	@echo "[+] Pushing tag $* to remote repository..."
 	git push origin $@
 	@echo "[+] Success: Tag $@ pushed. GitHub Actions CI/CD will generate the release!"
+
+## wiki: Build the tool wiki into build/site with mdBook
+wiki:
+	@echo "==> [WIKI] Building the tool wiki..."
+	@if ! command -v mdbook >/dev/null 2>&1; then \
+		echo "    [ERROR] mdbook is not installed. Run 'sudo pacman -S mdbook'."; \
+		exit 1; \
+	fi
+	@mdbook build
+
+## wiki-serve: Preview the tool wiki on http://localhost:3000
+wiki-serve:
+	@mdbook serve
 
 ## clean: Purge temporary build artifacts and scratchpads
 clean:
