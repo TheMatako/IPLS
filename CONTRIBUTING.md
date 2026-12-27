@@ -21,11 +21,11 @@ To keep our codebase reliable, auditable, and production-ready, all contributors
 
 ### Tool wiki contributions
 
-Pages under `wiki/` are published on GitHub Pages with mdBook and can be edited
+Pages under `pls/` are published on GitHub Pages with mdBook and can be edited
 directly in the browser. For these Pull Requests only, external contributors do not need an existing Issue, and may
 skip the *Security & Hardening Impact* section of the template. The
 English-only, no-secrets, and peer review rules still apply. See
-[How to contribute](wiki/contributing.md).
+[How to contribute](pls/contributing.md).
 
 Files under `docs/` are internal records and are never published on the website.
 Preview the wiki locally with `make wiki-serve` (requires `mdbook` and `python`).

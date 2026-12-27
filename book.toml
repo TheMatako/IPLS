@@ -10,20 +10,20 @@
 title = "IPLS Tool Wiki"
 description = "Cheat sheets for the tools of the ISIMA Purple Linux System"
 language = "en"
-# Only wiki/ is published. Internal records in docs/ never reach the website.
-src = "wiki"
+# Only pls/ is published. Internal records in docs/ never reach the website.
+src = "pls"
 
 [build]
 build-dir = "build/site"
-# Fail instead of creating an empty page when wiki/SUMMARY.md has a wrong path.
+# Fail instead of creating an empty page when pls/SUMMARY.md has a wrong path.
 create-missing = false
 
-# Adds every page of wiki/tools/ to the menu and reads its header.
+# Adds every page of pls/tools/ to the menu and reads its header.
 [preprocessor.tools]
 command = "python3 tools/wiki-preprocessor.py"
 
 [output.html]
 site-url = "/IPLS/"
 git-repository-url = "https://github.com/TheMatako/IPLS"
-# Target of the pencil icon ({path} already starts with wiki/).
+# Target of the pencil icon ({path} already starts with pls/).
 edit-url-template = "https://github.com/TheMatako/IPLS/edit/main/{path}"

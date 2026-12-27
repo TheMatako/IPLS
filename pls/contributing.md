@@ -15,7 +15,7 @@ merge.
 
 ## Add a new tool
 
-1. [Create a new file in `wiki/tools/`](https://github.com/TheMatako/IPLS/new/main/wiki/tools).
+1. [Create a new file in `pls/tools/`](https://github.com/TheMatako/IPLS/new/main/pls/tools).
 2. Name it after its Arch package, in lowercase, for example `nmap.md`.
 3. Copy the [page template](#page-template) and replace everything in
    `[brackets]`.

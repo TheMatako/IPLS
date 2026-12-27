@@ -4,13 +4,13 @@
 # Authors : Mateo Reymond (@TheMatako), Raphael Verginelli (@RaphaelVerginelli)
 # License : GPL-3.0-or-later
 # File    : tools/wiki-preprocessor.py
-# Purpose : mdBook preprocessor: list wiki/tools/ in the menu and strip page headers
+# Purpose : mdBook preprocessor: list pls/tools/ in the menu and strip page headers
 # ==============================================================================
 """Called by mdBook (see book.toml). Python standard library only.
 
-For every wiki/tools/*.md file: read the header between the "---" lines, remove
+For every pls/tools/*.md file: read the header between the "---" lines, remove
 it from the page, and add the page under "Tools". Contributors therefore never
-edit wiki/SUMMARY.md. A missing or invalid header stops the build.
+edit pls/SUMMARY.md. A missing or invalid header stops the build.
 """
 
 import json
