@@ -18,6 +18,10 @@ assemble release or audit ISOs.
 push (any branch) / PR (main)  ──► lint.yml
                                      └─ pre-flight: checkout ─► linters ─► make check
 
+push / PR (main) / manual      ──► pages.yml
+                                     ├─ build: mdBook ─► make wiki
+                                     └─ deploy (main only): GitHub Pages
+
 tag kernel-* / manual          ──► kernel.yml
                                      ├─ calls _build-kernel.yml (plan ─► build)
                                      └─ publish: verify SHA256 ─► attest ─► Pre-release
@@ -43,6 +47,7 @@ tag vX.Y.Z-audit / manual      ──► audit-iso.yml
 | Workflow | Trigger | Included Pipelines & Job Chain | Role |
 | --- | --- | --- | --- |
 | `lint.yml` | `push` on any branch (`**`), `pull_request` to `main` | Standalone: `pre-flight` (`shellcheck`, `markdownlint-cli`, `make check`) | Fast quality gate validating every pushed branch and blocking non-compliant PRs before merge. |
+| `pages.yml` | `push` and `pull_request` to `main`, `workflow_dispatch` | Standalone: `build` (pinned mdBook, `make wiki`) → `deploy` (`main` only) | Checks that the tool wiki builds on every PR and publishes it to GitHub Pages after merge. |
 | `kernel.yml` | Tags `kernel-*`, `workflow_dispatch` | Calls `_build-kernel.yml` → `publish` (SHA256 check, SLSA provenance attestation, Pre-release) | Compiles `linux-ipls` and publishes the standalone package and local pacman repository tarball. |
 | `iso.yml` | Tags `vX.Y.Z`, `vX.Y.Z-rc.N` (excluding `vX.0.0`), `workflow_dispatch` | Calls `_build-iso.yml` (`variant=release`, `kernel_source=latest`) | Builds non-major clean ISOs without recompiling the kernel; reuses the latest `kernel-*` pre-release (or archive `linux` / `linux-hardened`). |
 | `release.yml` | Tags `vX.0.0`, `workflow_dispatch` | Calls `_build-kernel.yml` → `_build-iso.yml` (`variant=release`, `kernel_source=artifact`) | Rebuilds the kernel from the tagged commit, then builds and publishes a stable major ISO release. |
