@@ -6,11 +6,34 @@
 # Purpose : Decision register of kernel-hardening-checker FAILs knowingly accepted
 # ==============================================================================
 #
-# Format:
-#   OPTION_NAME   # reason (hardware need / measured perf cost / tool requirement)
-#
-# Intentionally empty at the start: khc-gate.sh then reports every FAIL of the
-# current kernel .config. Blank lines and lines starting with '#' are ignored.
-#
-# Example:
-# CONFIG_X86_MSR   # needed by tool X on the target laptop; revisit when removed
+# Target baseline : Arch linux-hardened 7.3.10 + fragments/{10,20,30}-*.config (LLVM=1)
+# Pinned checker  : kernel-hardening-checker commit b2acfd4f8fba4e91996224b29c992cf83be30904
+# Format          : OPTION_NAME   # reason (upstream rename / tradeoff / functional requirement)
+
+# ------------------------------------------------------------------------------
+# 1. Upstream KHC false negatives (protections ARE active in Linux 7.3 / AppArmor)
+# ------------------------------------------------------------------------------
+CONFIG_CFI_CLANG                 # Linux 7.3 renamed CFI_CLANG (transitional) to CONFIG_CFI=y; kCFI is active under Clang/LLVM (20-self-protection.config)
+CONFIG_CFI_PERMISSIVE            # KHC prerequisite checks old name CONFIG_CFI_CLANG=y; CONFIG_CFI=y and # CONFIG_CFI_PERMISSIVE is not set are enforced
+CONFIG_RANDOM_KMALLOC_CACHES     # Linux 7.3 renamed RANDOM_KMALLOC_CACHES (transitional) to CONFIG_KMALLOC_PARTITION_CACHES=y + CONFIG_KMALLOC_PARTITION_RANDOM=y (active)
+CONFIG_LSM_MMAP_MIN_ADDR         # SELinux-only Kconfig option (depends on SECURITY_SELINUX); SELinux disabled in favor of AppArmor, NULL-deref enforced via CONFIG_DEFAULT_MMAP_MIN_ADDR=65536
+
+# ------------------------------------------------------------------------------
+# 2. Toolchain & self-protection tradeoffs
+# ------------------------------------------------------------------------------
+CONFIG_GCC_PLUGIN_LATENT_ENTROPY # GCC-only compiler plugin unavailable under LLVM=1; accepted tradeoff for Clang kCFI, UBSAN_LOCAL_BOUNDS, native RANDSTRUCT_FULL, and future Rust ABI alignment
+CONFIG_STATIC_USERMODEHELPER     # Requires shipping a custom static /sbin/usermode-helper dispatcher binary (breaks module autoloading without it); deferred as future Rust enhancement
+CONFIG_WERROR                    # Build-time compiler flag (-Werror), not a runtime security control; breaks Arch rolling-release builds on benign driver warnings
+CONFIG_PROC_MEM_NO_FORCE         # Replaced by CONFIG_PROC_MEM_FORCE_PTRACE=y (+ Yama ptrace_scope) to preserve gdb software breakpoints for ISIMA C/C++ labs while blocking arbitrary FOLL_FORCE writes
+
+# ------------------------------------------------------------------------------
+# 3. Functional & hardware-portability requirements (cut_attack_surface)
+# ------------------------------------------------------------------------------
+CONFIG_MODULES                   # Required for a single portable CI kernel across student laptops/VMs and future Rust LKM PoC; mitigated by CONFIG_MODULE_SIG_FORCE=y (SHA-512) + boot-time kernel.modules_disabled=1
+CONFIG_FB                        # Required for framebuffer console display on bare-metal laptops and VMs
+CONFIG_VT                        # Required for local TTY virtual consoles on a CLI-first OS
+CONFIG_KCMP                      # Unconditionally selected by CONFIG_DRM=y (drivers/gpu/drm/Kconfig), retained for KMS backlight control, external HDMI/DisplayPort, and laptop GPU power management
+CONFIG_INET_DIAG                 # Required by ss (iproute2) for network socket inspection in cybersecurity labs
+CONFIG_BPF_SYSCALL               # Required by systemd service sandboxing (RestrictAddressFamilies=, IPAddressDeny=); unprivileged eBPF blocked via sysctl and CONFIG_BPF_JIT_ALWAYS_ON=y is enforced
+CONFIG_KALLSYMS                  # Kept during multi-PC hardware validation and Rust LKM development for readable Oops/Panic traces (CONFIG_PANIC_ON_OOPS=y); mitigated by kptr_restrict=2, DMESG_RESTRICT=y, and Lockdown confidentiality (re-evaluate before final release)
+CONFIG_USER_NS                   # Kept pending academic tutor review (preserves systemd PrivateUsers= and opt-in container isolation); unprivileged creation blocked at runtime by linux-hardened default kernel.unprivileged_userns_clone=0
