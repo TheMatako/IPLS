@@ -2,7 +2,7 @@
     "files.associations": {
         "LICENSE": "plaintext",
         "**/payload/MODES": "plaintext",
-        "**/kernel/fragments/*.config": "ini"
+        "**/kernel/fragments/*.config": "shellscript"
     },
     "[markdown]": {
         "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
