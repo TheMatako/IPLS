@@ -1,5 +1,5 @@
 ---
-name: []
+name: [TASK]
 about: Development, infrastructure, or documentation task
 title: ''
 labels: ''
