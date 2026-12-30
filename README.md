@@ -18,36 +18,6 @@ Rather than simply bundling uncurated packages, the development of IPLS is guide
 
 ---
 
-## Repository Structure
-
-```text
-IPLS/
-├── .github/                      # Forge automation, CI/CD, and governance
-│   ├── ISSUE_TEMPLATE/           # Engineering task issue templates
-│   ├── rulesets/                 # Ruleset as Code (main branch protection)
-│   ├── workflows/                # GitHub Actions pipelines (Quality Gate & Linters)
-│   ├── dependabot.yml            # Automated weekly dependency updates
-│   └── pull_request_template.md  # Standardized PR checklist and security justification
-├── .vscode/                      # Shared editor settings (markdownlint, format-on-save)
-├── docs/                         # Technical documentation and Architecture Decision Records
-│   ├── assets/                   # Architecture diagrams and technical schematics
-│   ├── network-infrastructure.md # Lab infrastructure, Cisco router, and VM networking
-│   ├── project-management.md     # Engineering playbook, ADR, and Kanban governance
-│   ├── repository-security.md    # Supply chain security, Dependabot, and push protection
-│   └── state-of-the-art.md       # Comparative study of Linux distributions (C1–C8 criteria)
-├── pls/                          # Public tool wiki (mdBook, published on GitHub Pages)
-├── .gitignore                    # Exclusions for build artifacts, Rust targets, and credentials
-├── .markdownlint.json            # Markdown linting configuration rules
-├── book.toml                     # Tool wiki configuration (mdBook)
-├── CONTRIBUTING.md               # Contribution rules, Conventional Commits, and PR lifecycle
-├── LICENSE                       # GNU General Public License v3.0 (GPLv3)
-├── Makefile                      # Local pre-flight automation interface (make check)
-├── README.md                     # Project overview and documentation index
-└── SECURITY.md                   # Vulnerability reporting policy and disclosure SLA
-```
-
----
-
 ## Technical Documentation
 
 We enforce the *Documentation-as-Code* methodology. Every technical decision, security baseline, and deployment step is codified under `docs/`:
