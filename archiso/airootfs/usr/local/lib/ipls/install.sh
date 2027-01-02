@@ -629,6 +629,7 @@ main() {
 
   log INFO "install finished in $((SECONDS - START_SECONDS))s"
   cp -- "${LOG}" "${MNT}/var/log/ipls-install.log"
+  gpgconf --homedir "${MNT}/etc/pacman.d/gnupg" --kill all 2>/dev/null || true
   sync
   umount -R -- "${MNT}"
   log INFO "REMOVE THE USB STICK. Rebooting into the installed system in 20 s."
