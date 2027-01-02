@@ -412,6 +412,7 @@ HoldPkg = pacman glibc
 Architecture = auto
 CheckSpace
 ParallelDownloads = 3
+DisableDownloadTimeout
 SigLevel = Required DatabaseOptional
 LocalFileSigLevel = Optional
 EOF
@@ -544,7 +545,9 @@ run_hooks() {
 install_bootloader() {
   local partuuid
   local -a initrds=()
-  arch-chroot "${MNT}" bootctl --esp-path=/boot install
+  # -S (systemd mode) avoids the isolated PID namespace that makes bootctl >= 258
+  # skip creating the UEFI NVRAM "Linux Boot Manager" entry.
+  arch-chroot -S "${MNT}" bootctl --esp-path=/boot install
 
   partuuid="$(blkid -s PARTUUID -o value -- "${ROOT_PART}")"
   [[ -n "${partuuid}" ]] || die "${E_INSTALL}" "cannot read PARTUUID of ${ROOT_PART}"
@@ -629,6 +632,7 @@ main() {
 
   log INFO "install finished in $((SECONDS - START_SECONDS))s"
   cp -- "${LOG}" "${MNT}/var/log/ipls-install.log"
+  # Stop gpg-agent spawned by pacstrap -K so ${MNT} can unmounted cleanly.
   gpgconf --homedir "${MNT}/etc/pacman.d/gnupg" --kill all 2>/dev/null || true
   sync
   umount -R -- "${MNT}"
